@@ -118,12 +118,12 @@
 </head>
 <body>
 
-    <div id="toastNotification" class="toast-notif">🔔 UPDATE STOK: Data baru saja disinkronkan oleh Bos!</div>
+    <div id="toastNotification" class="toast-notif">🔔 UPDATE STOK: Data baru saja disinkronkan!</div>
     <div id="copyToast" class="copy-toast">📋 Teks Berhasil Disalin!</div>
 
     <div id="loginOverlay" class="login-overlay">
         <div class="login-box">
-            <h2>🔒 Akses Terbatas</h2>
+            <h2>👋 Selamat Datang</h2>
             
             <div class="rules-box-login">
                 <h3>📢 PENGUMUMAN PENTING</h3>
@@ -132,8 +132,8 @@
                 <p><strong>Semua staf WAJIB membaca dan mematuhi aturan main berikut:</strong></p>
                 
                 <div class="rules-item">
-                    <span class="rules-title">🔐 1. Login Pribadi</span>
-                    Akses website menggunakan kode PIN yang sudah diberikan. Dilarang keras meminjamkan PIN Anda kepada staf lain.
+                    <span class="rules-title">🏷️ 1. Identitas Jelas</span>
+                    Harap selalu menggunakan NAMA ASLI Anda saat masuk ke sistem agar aktivitas pengambilan data terekam jelas di layar Pusat.
                 </div>
                 
                 <div class="rules-item">
@@ -161,9 +161,9 @@
                 </div>
             </div>
 
-            <p style="font-weight: bold; margin-bottom: 5px;">Silakan masukkan kode PIN untuk masuk:</p>
-            <input type="text" id="passwordInput" placeholder="Ketik Kode PIN">
-            <button onclick="checkDatabasePin()">Validasi & Masuk</button>
+            <p style="font-weight: bold; margin-bottom: 5px;">Silakan ketik nama Anda untuk mulai:</p>
+            <input type="text" id="passwordInput" placeholder="Ketik Nama Anda (Cth: TEGUH)">
+            <button onclick="masukSistem()">Mulai Bekerja</button>
         </div>
     </div>
 
@@ -240,13 +240,14 @@
             document.getElementById('modalRulesContent').innerHTML = rulesContentHTML;
 
             document.getElementById('passwordInput').addEventListener('keypress', function (e) {
-                if (e.key === 'Enter') checkDatabasePin(false);
+                if (e.key === 'Enter') masukSistem(false);
             });
 
-            const savedPin = localStorage.getItem('visitorPin2');
-            if(savedPin) {
-                document.getElementById('passwordInput').value = savedPin;
-                checkDatabasePin(true);
+            // Langsung masuk jika sudah pernah memasukkan nama sebelumnya
+            const savedName = localStorage.getItem('visitorPin2');
+            if(savedName) {
+                document.getElementById('passwordInput').value = savedName;
+                masukSistem(true);
             }
             
             setInterval(updateCountdownTimers, 1000);
@@ -259,44 +260,28 @@
             document.getElementById('rulesModal').style.display = 'none';
         }
 
-        function checkDatabasePin(isAutoLogin = false) {
-            const inputPin = document.getElementById('passwordInput').value.trim().toUpperCase();
-            if(!inputPin) return;
+        // FIX: FUNGSI MASUK TANPA VALIDASI PIN DATABASE
+        function masukSistem(isAutoLogin = false) {
+            const inputName = document.getElementById('passwordInput').value.trim().toUpperCase();
+            
+            if(!inputName) {
+                if(!isAutoLogin) alert("❌ Harap masukkan nama Anda terlebih dahulu!");
+                return;
+            }
 
-            const btn = document.querySelector('.login-box button');
-            btn.innerText = "Memeriksa..."; btn.disabled = true;
-
-            db.collection("gudangdata").doc("gembok_auth").get().then((doc) => {
-                let pinsValid = [];
-                if(doc.exists) pinsValid = JSON.parse(doc.data().allowed_pins || '[]');
-                
-                if(pinsValid.includes(inputPin) || inputPin === "ADMIN123") {
-                    localStorage.setItem('visitorPin2', inputPin);
-                    document.getElementById('loginOverlay').style.display = 'none';
-                    document.getElementById('appSection').style.display = 'block';
-                    loadMainDatabase();
-                } else {
-                    localStorage.removeItem('visitorPin2');
-                    if(!isAutoLogin) alert("❌ Kode PIN tidak terdaftar atau sudah dicabut Admin!");
-                    btn.innerText = "Validasi & Masuk"; btn.disabled = false;
-                    document.getElementById('passwordInput').value = '';
-                }
-            }).catch(() => {
-                if(inputPin === "ADMIN123") {
-                    localStorage.setItem('visitorPin2', inputPin);
-                    document.getElementById('loginOverlay').style.display = 'none';
-                    document.getElementById('appSection').style.display = 'block';
-                    loadMainDatabase();
-                } else {
-                    localStorage.removeItem('visitorPin2');
-                    if(!isAutoLogin) alert("❌ Gagal terhubung ke server.");
-                    btn.innerText = "Validasi & Masuk"; btn.disabled = false;
-                }
-            });
+            // Simpan nama pengunjung ke memori lokal HP
+            localStorage.setItem('visitorPin2', inputName);
+            
+            // Tutup layar depan, buka layar utama
+            document.getElementById('loginOverlay').style.display = 'none';
+            document.getElementById('appSection').style.display = 'block';
+            
+            // Langsung tarik data dari Firebase
+            loadMainDatabase();
         }
 
         function logoutVisitor() {
-            if(confirm("Apakah Anda yakin ingin keluar dari sistem?")) {
+            if(confirm("Apakah Anda yakin ingin keluar? Anda harus mengetikkan nama lagi untuk masuk.")) {
                 localStorage.removeItem('visitorPin2');
                 location.reload(); 
             }
@@ -410,7 +395,7 @@
             outputArea.innerHTML = ''; paginationControls.innerHTML = '';
             const myPin = localStorage.getItem('visitorPin2');
             
-            if (databaseOnline.length === 0) { outputArea.innerHTML = '<div class="loading">📭 Belum ada data dari Admin.</div>'; updateCounter(0); return; }
+            if (databaseOnline.length === 0) { outputArea.innerHTML = '<div class="loading">📭 Belum ada data.</div>'; updateCounter(0); return; }
 
             const searchTerm = document.getElementById('searchInput').value.toLowerCase().trim();
             const filterKat = document.getElementById('filterCategory').value;
@@ -492,7 +477,6 @@
                     cardClass += ' claimed-me';
                     badgeHTML += ` ( MILIK ANDA : ${myPin} ) ${timerHTML}`; 
                     
-                    // Nomor WA Bos diganti atau dibiarkan kosong agar bisa menyesuaikan
                     const templatePesan = encodeURIComponent("Apakah data ini masih ada?\n\n" + item.trimmedText);
                     
                     cardActionsHTML = `
